@@ -59,6 +59,8 @@
   .ordre{background:#fff;border:1px solid var(--line);border-left:5px solid var(--bla);border-radius:14px;margin-bottom:14px;overflow:hidden}
   .ordre-topp{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:12px 14px;background:var(--lys);line-height:1.5}
   .ordre.arkivert{border-left-color:var(--gronn)}
+  .ordre-bunn{padding:10px 14px;border-top:1px solid var(--line);text-align:right}
+  .knapp.slett{color:var(--rod)}
   .ordre.arkivert summary{list-style:none;cursor:pointer}
   .ordre.arkivert summary::-webkit-details-marker{display:none}
   .arkiv-oversikt{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -227,6 +229,7 @@ function demoApi(b) {
     else if (d.status === 'ordnet' && b.status !== 'ordnet') { angreSak(d.endringer || {}, D.lager, D.reg); loggfor(D.logg, 'Angret: ' + T[d.type], d.spiller || d.kontakt, d.lag); }
     d.status = b.status; d.endret = new Date().toISOString();
   }
+  if (b.handling === 'sak-slett') { const ider = new Set(b.ider || [b.id]); D.saker = D.saker.filter(x => !ider.has(x.id)); }
   if (b.handling === 'lager-juster' || b.handling === 'lager-sett') {
     const k = lk(b.drakt, b.str), ny = b.handling === 'lager-sett' ? Math.max(0, +b.antall || 0) : Math.max(0, (D.lager[k] || 0) + (+b.endring));
     loggfor(D.logg, `${b.drakt === 'keeper' ? 'Keeperlager' : 'Lager'} str. ${b.str}: ${D.lager[k] || 0} → ${ny}`, 'Utstyrsleder', ''); D.lager[k] = ny;
@@ -290,6 +293,7 @@ function demoUt(b) {
     }
     case 'lagre-ting': { const t = { ...b.ting, id: b.ting.id || ny(), antall: +b.ting.antall || 1 }; DU.ting = DU.ting.filter(x => x.id !== t.id); DU.ting.push(t); break; }
     case 'slett-ting': DU.ting = DU.ting.filter(x => x.id !== b.id); break;
+    case 'slett-lan': { const ider = new Set(b.ider || [b.id]); DU.lan = DU.lan.filter(x => !ider.has(x.id)); break; }
     case 'ting-antall': { const t = DU.ting.find(x => x.id === b.id); const ny = Math.max(0, +b.antall || 0); lg(`Antall ${t.navn}: ${t.antall} → ${ny}`, 'Utstyrsleder', ''); t.antall = ny; break; }
     case 'lagre-kontakt': DU.kontakt = { ...b.kontakt }; break;
     case 'lan-status': { const l = DU.lan.find(x => x.id === b.id); l.status = b.status; l.endret = new Date().toISOString(); if (b.status === 'godkjent') lg(`Utlevert: ${l.antall} × ${l.tingNavn}`, l.navn, l.lag); if (b.status === 'levert') lg(`Levert tilbake: ${l.antall} × ${l.tingNavn}`, l.navn, l.lag); break; }
@@ -347,6 +351,7 @@ function tegn() {
 }
 
 // ---------- Utstyr til lagene ----------
+const ANNET_VALG = ['Fløyte', 'Ballnett', 'Treningsveske til lag'];
 const ikonHtml = t => BILDER[t.bilde] ? `<img class="tingbilde" src="${BILDER[t.bilde]}" alt="">` : `<div class="ikon">${esc(t.ikon || '⚽')}</div>`;
 function kontaktBoks() {
   return `<a class="kontakt" href="mailto:utstyr@andebufotball.no">
@@ -371,7 +376,7 @@ function visUtstyr() {
       <article class="kort ting" style="border:2px dashed var(--line);background:#fbfbfc">
         <img class="tingbilde" src="${BILDER['fløyte']}" alt="">
         <h3>Annet utstyr</h3>
-        <div class="hvor">Finner du ikke det laget trenger? Skriv hva dere ønsker, så ordner utstyrslederen det.</div>
+        <div class="hvor">Fløyte, ballnett, treningsveske til laget – eller noe annet dere trenger.</div>
         <button class="knapp rod" data-bestill="annet">Bestill annet utstyr</button>
         <a class="knapp lys" style="margin-top:6px;width:100%" href="mailto:utstyr@andebufotball.no?subject=${encodeURIComponent('Utstyr til laget')}">✉️ Send e-post til utstyr@andebufotball.no</a>
       </article>
@@ -381,9 +386,10 @@ function bestillSkjema(id) {
   const annet = id === 'annet';
   const t = annet ? { id: 'annet', navn: 'Annet utstyr' } : state.ut.ting.find(x => x.id === id); if (!t) return;
   const i = iso(new Date());
-  vis(`<h2>Bestill til laget: ${esc(t.navn)}</h2><p class="hjelp">${annet ? 'Bestillingen sendes til utstyr@andebufotball.no.' : (t.antall ? `${t.ledig} av ${t.antall} på lager nå.` : 'Ikke på lager nå – du kan likevel bestille.')}</p>
+  vis(`<h2>Bestill til laget: ${esc(t.navn)}</h2><p class="hjelp">${annet ? 'Bestillingen sendes til utstyrsansvarlig.' : (t.antall ? `${t.ledig} av ${t.antall} på lager nå.` : 'Ikke på lager nå – du kan likevel bestille.')}</p>
     <div class="skjema">
-      ${annet ? '<label>Hva trenger laget?<input class="felt" id="bHva" placeholder="F.eks. ballnett, pumpe, drikkeflasker"></label>' : ''}
+      ${annet ? `<label>Hva trenger laget? Kryss av</label><div class="kryssliste">${ANNET_VALG.map(v => `<label><input type="checkbox" class="bAnnet" value="${esc(v)}"> ${esc(v)}</label>`).join('')}</div>
+        <label>Noe annet? (valgfritt)<input class="felt" id="bHva" placeholder="F.eks. pumpe, drikkeflasker"></label>` : ''}
       ${t.valg ? `<label>Størrelse<select class="felt" id="bValg"><option value="">Velg størrelse</option>${t.valg.split(',').map(v => `<option>${esc(v.trim())}</option>`).join('')}</select></label>${t.guide ? `<div class="hjelp" style="line-height:1.6">${esc(t.guide).replace(/\n/g, '<br>')}</div>` : ''}` : ''}
       ${t.flervalg ? `<label>Hva trenger dere? Kryss av</label><div class="kryssliste">${t.flervalg.split(',').map(v => v.trim()).filter(Boolean).map(v => `<label><input type="checkbox" class="bKryss" value="${esc(v)}"> ${esc(v)}</label>`).join('')}</div><div class="hjelp">Trenger dere noe annet? Skriv det i meldingsfeltet nederst.</div>` : ''}
       <div class="to"><label>Lag<input class="felt" id="bLag" placeholder="F.eks. Jenter 10"></label><label>Antall<select class="felt" id="bAntall">${antallValg()}</select></label></div>
@@ -399,7 +405,9 @@ function bestillSkjema(id) {
   $('bSend').onclick = async () => {
     $('bFeil').textContent = 'Sender …';
     try {
-      await apiUt({ handling: 'lan', tingId: id, valg: $('bValg') ? $('bValg').value : '', kryss: [...document.querySelectorAll('.bKryss:checked')].map(x => x.value), hva: annet ? $('bHva').value : '', fra: $('bFra').value, til: $('bTil').value, antall: $('bAntall').value,
+      const hva = annet ? [...[...document.querySelectorAll('.bAnnet:checked')].map(x => x.value), $('bHva').value.trim()].filter(Boolean).join(', ') : '';
+      if (annet && !hva) { $('bFeil').textContent = 'Kryss av eller skriv hva laget trenger.'; return; }
+      await apiUt({ handling: 'lan', tingId: id, valg: $('bValg') ? $('bValg').value : '', kryss: [...document.querySelectorAll('.bKryss:checked')].map(x => x.value), hva, fra: $('bFra').value, til: $('bTil').value, antall: $('bAntall').value,
         navn: $('bNavn').value, lag: $('bLag').value, tlf: $('bTlf').value, epost: $('bEpost').value, melding: $('bMelding').value, nettsted: $('bNett').value });
       vis(`<h2>Takk!</h2><div class="ok">Bestillingen er sendt til utstyrslederen, som tar kontakt om henting.</div><div class="knapper"><button class="knapp" data-lukk>OK</button></div>`);
       if (state.passord) await apiUt({ handling: 'admin', passord: state.passord });
@@ -566,10 +574,10 @@ const linjeKnapper = l => {
   if (l.status === 'ny') return `<button class="knapp gronn liten" data-sak="${l.id}" data-s="ordnet">${l.type === 'retur' ? '✓ Mottatt' : '✓ Utlevert'}</button><button class="knapp lys liten" data-sak="${l.id}" data-s="avvist">Avvis</button>`;
   return `<button class="knapp lys liten" data-sak="${l.id}" data-s="ny">Angre</button>`;
 };
-const linjeHtml = l => `<div class="ordrelinje">
+const linjeHtml = (l, arkiv) => `<div class="ordrelinje">
   <div class="hoved"><b>${l.slag === 'utstyr' ? '📦 ' : ''}${esc(l.tekst)}</b><span class="status ${l.status}">${statusTekst(l)}</span><br>
     <span class="meta">${l.lag ? esc(l.lag) + ' · ' : ''}${l.detalj}${l.melding ? ' · «' + esc(l.melding) + '»' : ''} · ${tid(l.tid)}</span></div>
-  <div class="valg">${linjeKnapper(l)}</div></div>`;
+  <div class="valg">${linjeKnapper(l)}${arkiv ? `<button class="knapp lys liten slett" data-slettlinje="${l.slag}|${l.id}" title="Slett linjen">🗑 Slett</button>` : ''}</div></div>`;
 const ordreTopp = (o, knapp) => {
   const tlf = [...o.tlf][0] || '';
   return `<div class="ordre-topp">
@@ -581,7 +589,7 @@ function visOrdrer(A, U) {
   const apne = lagOrdrer(A, U).filter(o => !o.arkivert).sort((a, b) => b.start.localeCompare(a.start));
   return `<p class="hjelp" style="margin:0 0 12px;font-size:13px">Alt som er sendt inn av samme person samles i én ordre. Når alle linjene er behandlet, flyttes ordren til <b>Arkiv</b>.</p>` +
     (apne.map(o => `<div class="ordre">${ordreTopp(o, `<button class="knapp gronn liten" data-ordrealt="${esc(o.nokkel)}">✓ Utlever hele ordren</button>`)}
-      ${o.linjer.slice().sort((a, b) => b.tid.localeCompare(a.tid)).map(linjeHtml).join('')}</div>`).join('') || '<p class="tom">Ingen åpne ordrer. 🎉 Ferdige ordrer ligger i Arkiv.</p>');
+      ${o.linjer.slice().sort((a, b) => b.tid.localeCompare(a.tid)).map(l => linjeHtml(l)).join('')}</div>`).join('') || '<p class="tom">Ingen åpne ordrer. 🎉 Ferdige ordrer ligger i Arkiv.</p>');
 }
 function visArkiv(A, U) {
   const arkiv = lagOrdrer(A, U).filter(o => o.arkivert);
@@ -613,7 +621,8 @@ function visArkiv(A, U) {
     </div>` : ''}
     <h3 style="font-size:16px;margin:18px 0 10px">Ordrer</h3>` +
     (iAar.map(o => `<details class="ordre arkivert"><summary>${ordreTopp(o, `<span class="meta">Ferdig ${new Date(o.ferdig).toLocaleDateString('no-NO')} · ${o.linjer.length} linje${o.linjer.length > 1 ? 'r' : ''} ▾</span>`)}</summary>
-      ${o.linjer.slice().sort((a, b) => b.tid.localeCompare(a.tid)).map(linjeHtml).join('')}</details>`).join('') || `<p class="tom">Ingen ferdige ordrer i ${esc(state.arkivAar)} ennå.</p>`);
+      ${o.linjer.slice().sort((a, b) => b.tid.localeCompare(a.tid)).map(l => linjeHtml(l, true)).join('')}
+      <div class="ordre-bunn"><button class="knapp lys liten slett" data-slettordre="${esc(o.nokkel)}">🗑 Slett hele ordren</button></div></details>`).join('') || `<p class="tom">Ingen ferdige ordrer i ${esc(state.arkivAar)} ennå.</p>`);
 }
 function lastNedArkiv() {
   const arkiv = lagOrdrer(state.data, state.ut.admin || { lan: [] }).filter(o => o.arkivert && o.ferdig.startsWith(state.arkivAar));
@@ -624,6 +633,15 @@ function lastNedArkiv() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `utstyr-arkiv-${state.arkivAar}.csv`; document.body.appendChild(a); a.click(); a.remove();
+}
+async function slettLinjer(linjer, tekst) {
+  if (!confirm(tekst + '\n\nDette kan ikke angres. Lageret endres ikke.')) return;
+  const ut = linjer.filter(l => l.slag === 'utstyr').map(l => l.id), tr = linjer.filter(l => l.slag === 'troye').map(l => l.id);
+  try {
+    if (ut.length) await apiUt({ handling: 'slett-lan', passord: state.passord, ider: ut });
+    if (tr.length) await api({ handling: 'sak-slett', passord: state.passord, ider: tr });
+  } catch (er) { alert(er.message); }
+  tegn();
 }
 async function utleverOrdre(nokkel) {
   const o = lagOrdrer(state.data, state.ut.admin || { lan: [] }).find(x => x.nokkel === nokkel); if (!o) return;
@@ -792,6 +810,8 @@ document.addEventListener('click', async e => {
   const et = t.closest('[data-endreting]'); if (et) return tingSkjema(et.dataset.endreting);
   const tp = t.closest('[data-tingpm]'); if (tp) { const ti = state.ut.ting.find(x => x.id === tp.dataset.tingpm); try { await apiUt({ handling: 'ting-antall', passord: state.passord, id: ti.id, antall: Math.max(0, ti.antall + (+tp.dataset.e)) }); } catch (er) { alert(er.message); } return tegn(); }
   const ts = t.closest('[data-tingsett]'); if (ts) { const ti = state.ut.ting.find(x => x.id === ts.dataset.tingsett); const v = prompt(`Antall totalt – ${ti.navn}:`, ti.antall); if (v !== null && /^\d+$/.test(v.trim())) { try { await apiUt({ handling: 'ting-antall', passord: state.passord, id: ti.id, antall: +v }); } catch (er) { alert(er.message); } } return tegn(); }
+  const so = t.closest('[data-slettordre]'); if (so) { e.preventDefault(); const o = lagOrdrer(state.data, state.ut.admin || { lan: [] }).find(x => x.nokkel === so.dataset.slettordre); if (o) slettLinjer(o.linjer, `Slette hele ordren fra ${o.navn} (${o.linjer.length} linje${o.linjer.length > 1 ? 'r' : ''})?`); return; }
+  const sl = t.closest('[data-slettlinje]'); if (sl) { e.preventDefault(); const [slag, id] = sl.dataset.slettlinje.split('|'); const l = alleLinjer(state.data, state.ut.admin || { lan: [] }).find(x => x.slag === slag && x.id === id); if (l) slettLinjer([l], `Slette «${l.tekst.trim()}»?`); return; }
   const oa = t.closest('[data-ordrealt]'); if (oa) { oa.disabled = true; return utleverOrdre(oa.dataset.ordrealt); }
   const bs = t.closest('[data-best]'); if (bs) { bs.disabled = true; try { await apiUt({ handling: 'lan-status', passord: state.passord, id: bs.dataset.best, status: bs.dataset.s }); } catch (er) { alert(er.message); } return tegn(); }
   if (t.closest('[data-arkivcsv]')) return lastNedArkiv();

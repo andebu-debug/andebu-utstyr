@@ -38,6 +38,19 @@ const likt = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').
 const navnListe = s => String(s || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
 
 async function sendEpost(emne, linjer, svarTil) {
+  const tekst = linjer.filter(Boolean).join('\n') + '\n\nBehandle saken: logg inn i utstyrsappen (🔒 nederst på siden).';
+  // 1) Via hjemmesiden (WordPress-utvidelsen «Andebu Varsel»)
+  if (process.env.WP_VARSEL_URL && process.env.WP_VARSEL_NOKKEL) {
+    try {
+      const r = await fetch(process.env.WP_VARSEL_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Andebu-Nokkel': process.env.WP_VARSEL_NOKKEL },
+        body: JSON.stringify({ emne, tekst, svarTil: svarTil || '' }),
+      });
+      if (r.ok) return true;
+    } catch {}
+  }
+  // 2) Alternativt via Resend
   const nokkel = process.env.RESEND_API_KEY;
   if (!nokkel) return false;
   try {
@@ -45,9 +58,8 @@ async function sendEpost(emne, linjer, svarTil) {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + nokkel, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: process.env.EPOST_FRA || 'Andebu Fotball Kamptrøyer <onboarding@resend.dev>',
-        to: [EPOST_TIL], subject: emne,
-        text: linjer.filter(Boolean).join('\n') + '\n\nBehandle saken: logg inn i kamptrøye-appen (🔒 nederst).',
+        from: process.env.EPOST_FRA || 'Andebu Fotball Utstyr <onboarding@resend.dev>',
+        to: [EPOST_TIL], subject: emne, text: tekst,
         ...(svarTil && /@/.test(svarTil) ? { reply_to: svarTil } : {}),
       }),
     });
@@ -162,6 +174,10 @@ module.exports = async (req, res) => {
         loggfor(logg, `Angret: ${TYPER[d.type]}`, d.spiller || d.kontakt, d.lag);
       }
       d.status = b.status; d.endret = new Date().toISOString();
+    } else if (b.handling === 'sak-slett') {
+      const ider = new Set((Array.isArray(b.ider) ? b.ider : [b.id]).map(String));
+      const igjen = saker.filter(x => !ider.has(x.id));
+      saker.length = 0; saker.push(...igjen);
     } else if (b.handling === 'lager-juster' || b.handling === 'lager-sett') {
       const s = str(b.str); if (!s) throw new Error('Ugyldig størrelse.');
       const k = lk(draktType(b.drakt), s);
@@ -187,7 +203,7 @@ module.exports = async (req, res) => {
     }
     if (endret) await Promise.all([lagre(K.saker, saker), lagre(K.lager, lager), lagre(K.reg, reg), lagre(K.logg, logg.slice(0, 500))]);
     reg.sort((a, c) => a.lag.localeCompare(c.lag, 'no') || (parseInt(a.nummer, 10) || 999) - (parseInt(c.nummer, 10) || 999) || a.spiller.localeCompare(c.spiller, 'no'));
-    return res.status(200).json({ ok: true, saker: saker.slice().reverse().map(({ endringer, ...s }) => s), lager, register: reg, logg: logg.slice(0, 150), epost: !!process.env.RESEND_API_KEY });
+    return res.status(200).json({ ok: true, saker: saker.slice().reverse().map(({ endringer, ...s }) => s), lager, register: reg, logg: logg.slice(0, 150), epost: !!(process.env.RESEND_API_KEY || (process.env.WP_VARSEL_URL && process.env.WP_VARSEL_NOKKEL)) });
   } catch (e) {
     return res.status(400).json({ ok: false, melding: String(e.message || e) });
   }

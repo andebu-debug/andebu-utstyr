@@ -54,6 +54,19 @@ const norskDato = d => d ? d.split('-').reverse().join('.') : '';
 
 // ---------- E-post (Resend) ----------
 async function sendEpost(emne, linjer, svarTil) {
+  const tekst = linjer.filter(Boolean).join('\n') + '\n\nBehandle saken: logg inn i utstyrsappen (🔒 nederst på siden).';
+  // 1) Via hjemmesiden (WordPress-utvidelsen «Andebu Varsel»)
+  if (process.env.WP_VARSEL_URL && process.env.WP_VARSEL_NOKKEL) {
+    try {
+      const r = await fetch(process.env.WP_VARSEL_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Andebu-Nokkel': process.env.WP_VARSEL_NOKKEL },
+        body: JSON.stringify({ emne, tekst, svarTil: svarTil || '' }),
+      });
+      if (r.ok) return true;
+    } catch {}
+  }
+  // 2) Alternativt via Resend
   const nokkel = process.env.RESEND_API_KEY;
   if (!nokkel) return false;
   try {
@@ -62,8 +75,7 @@ async function sendEpost(emne, linjer, svarTil) {
       headers: { Authorization: 'Bearer ' + nokkel, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: process.env.EPOST_FRA || 'Andebu Fotball Utstyr <onboarding@resend.dev>',
-        to: [EPOST_TIL], subject: emne,
-        text: linjer.filter(Boolean).join('\n') + '\n\nBehandle forespørselen: logg inn på utstyrssiden (🔒 nederst).',
+        to: [EPOST_TIL], subject: emne, text: tekst,
         ...(svarTil && /@/.test(svarTil) ? { reply_to: svarTil } : {}),
       }),
     });
@@ -168,6 +180,9 @@ module.exports = async (req, res) => {
       await lagre(K.kontakt, { navn: tekst(b.kontakt?.navn, 80), tlf: tekst(b.kontakt?.tlf, 20) });
     } else if (b.handling === 'slett-ting') {
       await lagre(K.ting, (await hentTing()).filter(x => x.id !== b.id));
+    } else if (b.handling === 'slett-lan') {
+      const ider = new Set((Array.isArray(b.ider) ? b.ider : [b.id]).map(String));
+      await lagre(K.lan, (await hent(K.lan)).filter(x => !ider.has(x.id)));
     } else if (b.handling === 'lan-status') {
       const lan = await hent(K.lan);
       const l = lan.find(x => x.id === b.id);
@@ -183,7 +198,7 @@ module.exports = async (req, res) => {
 
     const [ting, lan, logg, kontakt] = await Promise.all([hentTing(), hent(K.lan), hent(K.logg), hent(K.kontakt, {})]);
     return res.status(200).json({ ok: true, ting: offentligTing(ting, lan), kontakt, lan: lan.slice().reverse(),
-      logg: logg.slice(0, 100), epost: !!process.env.RESEND_API_KEY });
+      logg: logg.slice(0, 100), epost: !!(process.env.RESEND_API_KEY || (process.env.WP_VARSEL_URL && process.env.WP_VARSEL_NOKKEL)) });
   } catch (e) {
     return res.status(400).json({ ok: false, melding: String(e.message || e) });
   }
