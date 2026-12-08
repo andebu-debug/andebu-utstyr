@@ -58,6 +58,14 @@
   .chip{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
   .ordre{background:#fff;border:1px solid var(--line);border-left:5px solid var(--bla);border-radius:14px;margin-bottom:14px;overflow:hidden}
   .ordre-topp{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:12px 14px;background:var(--lys);line-height:1.5}
+  .ordre.arkivert{border-left-color:var(--gronn)}
+  .ordre.arkivert summary{list-style:none;cursor:pointer}
+  .ordre.arkivert summary::-webkit-details-marker{display:none}
+  .arkiv-oversikt{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .arkiv-oversikt h3{margin:0 0 8px;font-size:15px}
+  .radlinje{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+  .radlinje:first-of-type{border-top:0}
+  @media (max-width:600px){ .arkiv-oversikt{grid-template-columns:1fr} }
   .ordrelinje{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;padding:10px 14px;border-top:1px solid var(--line)}
   .ordrelinje .hoved{flex:1;min-width:220px;font-size:14px;line-height:1.5}
   .sak{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
@@ -217,7 +225,7 @@ function demoApi(b) {
     const d = D.saker.find(x => x.id === b.id), n = d.antall || 1;
     if (b.status === 'ordnet' && d.status !== 'ordnet') { d.endringer = utforSak(d, D.lager, D.reg); const kd = d.drakt === 'keeper' ? 'keeperdrakt' : 'trøye'; loggfor(D.logg, d.type === 'retur' ? `Mottatt ${n} ${kd}(r) str. ${d.naa}` : d.type === 'bytte' ? `Byttet ${n} ${kd}(r) ${d.naa} → ${d.onsket}` : `Utlevert ${n} ${kd}(r) str. ${d.onsket}`, d.spiller || d.kontakt, d.lag); }
     else if (d.status === 'ordnet' && b.status !== 'ordnet') { angreSak(d.endringer || {}, D.lager, D.reg); loggfor(D.logg, 'Angret: ' + T[d.type], d.spiller || d.kontakt, d.lag); }
-    d.status = b.status;
+    d.status = b.status; d.endret = new Date().toISOString();
   }
   if (b.handling === 'lager-juster' || b.handling === 'lager-sett') {
     const k = lk(b.drakt, b.str), ny = b.handling === 'lager-sett' ? Math.max(0, +b.antall || 0) : Math.max(0, (D.lager[k] || 0) + (+b.endring));
@@ -253,7 +261,9 @@ function lagDemoUt() {
       { id: 'markorer', navn: 'Markører (kinahatter)', antall: 200, ikon: '🔺', bilde: 'markor', info: '', valg: '', flervalg: '', guide: '' },
       { id: 'flatemarkorer', navn: 'Flate markører', antall: 40, ikon: '🔺', bilde: 'flat', info: 'Flate gulvmarkører i flere farger', valg: '', flervalg: '', guide: '' }
     ],
-    lan: [{ id: 'l1', tingId: 'forstehjelp', tingNavn: 'Førstehjelpsskrin – Plaster, Teip', navn: 'Kari Nordmann', tlf: '90000000', lag: 'Jenter 10', fra: om(-1), til: '', antall: 1, status: 'godkjent', opprettet: new Date().toISOString() },
+    lan: [{ id: 'l0', tingId: 'baller4', tingNavn: 'Fotballer str. 4', navn: 'Kari Nordmann', tlf: '90000000', lag: 'Jenter 10', fra: '2026-04-01', til: '', antall: 10, status: 'godkjent', opprettet: '2026-03-28T10:00:00.000Z', endret: '2026-03-30T10:00:00.000Z' },
+          { id: 'lx', tingId: 'vester', tingNavn: 'Vester (sett à 10)', navn: 'Anne Lund', tlf: '93333333', lag: 'Gutter 14', fra: '2026-05-10', til: '2026-05-12', antall: 2, status: 'levert', opprettet: '2026-05-05T10:00:00.000Z', endret: '2026-05-13T10:00:00.000Z' },
+          { id: 'l1', tingId: 'forstehjelp', tingNavn: 'Førstehjelpsskrin – Plaster, Teip', navn: 'Kari Nordmann', tlf: '90000000', lag: 'Jenter 10', fra: om(-1), til: '', antall: 1, status: 'godkjent', opprettet: new Date().toISOString() },
           { id: 'l2', tingId: 'vester', tingNavn: 'Vester (sett à 10)', navn: 'Per Olsen', tlf: '92222222', lag: 'Gutter 9', fra: om(3), til: om(4), antall: 2, status: 'ny', melding: 'Til cup på lørdag', opprettet: new Date().toISOString() }],
     logg: [{ tid: new Date(Date.now() - 3600000).toISOString(), hva: 'Utlevert: 1 × Førstehjelpsskrin', hvem: 'Kari Nordmann', lag: 'Jenter 10' }],
     kontakt: { navn: 'Ola Utstyr', tlf: '900 00 000' },
@@ -282,7 +292,7 @@ function demoUt(b) {
     case 'slett-ting': DU.ting = DU.ting.filter(x => x.id !== b.id); break;
     case 'ting-antall': { const t = DU.ting.find(x => x.id === b.id); const ny = Math.max(0, +b.antall || 0); lg(`Antall ${t.navn}: ${t.antall} → ${ny}`, 'Utstyrsleder', ''); t.antall = ny; break; }
     case 'lagre-kontakt': DU.kontakt = { ...b.kontakt }; break;
-    case 'lan-status': { const l = DU.lan.find(x => x.id === b.id); l.status = b.status; if (b.status === 'godkjent') lg(`Utlevert: ${l.antall} × ${l.tingNavn}`, l.navn, l.lag); if (b.status === 'levert') lg(`Levert tilbake: ${l.antall} × ${l.tingNavn}`, l.navn, l.lag); break; }
+    case 'lan-status': { const l = DU.lan.find(x => x.id === b.id); l.status = b.status; l.endret = new Date().toISOString(); if (b.status === 'godkjent') lg(`Utlevert: ${l.antall} × ${l.tingNavn}`, l.navn, l.lag); if (b.status === 'levert') lg(`Levert tilbake: ${l.antall} × ${l.tingNavn}`, l.navn, l.lag); break; }
   }
   return { ok: true, ting: demoUtOffentlig(), kontakt: DU.kontakt, lan: DU.lan.slice().reverse(), logg: DU.logg.slice(0, 100), epost: false };
 }
@@ -495,11 +505,12 @@ function visAdmin() {
       <div><b>${paLager}</b><span>trøyer på lager</span></div>
       <div><b style="${tomme ? 'color:var(--rod)' : ''}">${tomme}</b><span>størrelser tomme</span></div>
     </div>
-    <div class="underfaner">${[['ordrer', `Ordrer${ordreAntall(A, U) ? ' (' + ordreAntall(A, U) + ')' : ''}`], ['bestillinger', `Utstyrsbestillinger${nyeBest ? ' (' + nyeBest + ')' : ''}`], ['utstyrsliste', 'Utstyrsliste'], ['saker', `Trøyesaker${nye ? ' (' + nye + ')' : ''}`], ['register', 'Trøyer ute'], ['lager', 'Draktlager'], ['logg', 'Logg']].map(([k, n]) => `<button data-under="${k}" class="${state.under === k ? 'aktiv' : ''}">${n}</button>`).join('')}</div>`;
+    <div class="underfaner">${[['ordrer', `Ordrer${ordreAntall(A, U) ? ' (' + ordreAntall(A, U) + ')' : ''}`], ['arkiv', 'Arkiv'], ['bestillinger', `Utstyrsbestillinger${nyeBest ? ' (' + nyeBest + ')' : ''}`], ['utstyrsliste', 'Utstyrsliste'], ['saker', `Trøyesaker${nye ? ' (' + nye + ')' : ''}`], ['register', 'Trøyer ute'], ['lager', 'Draktlager'], ['logg', 'Logg']].map(([k, n]) => `<button data-under="${k}" class="${state.under === k ? 'aktiv' : ''}">${n}</button>`).join('')}</div>`;
   if (state.under === 'saker') html += visSaker(A);
   if (state.under === 'register') html += visRegister(A);
   if (state.under === 'lager') html += visLager(A);
   if (state.under === 'ordrer') html += visOrdrer(A, U);
+  if (state.under === 'arkiv') html += visArkiv(A, U);
   if (state.under === 'bestillinger') html += visBestillinger(U);
   if (state.under === 'utstyrsliste') html += visUtstyrsliste();
   const alleLogg = [...A.logg, ...U.logg].sort((a, b) => b.tid.localeCompare(a.tid));
@@ -508,59 +519,111 @@ function visAdmin() {
 }
 // ---------- Ordrer: alt fra samme person samles ----------
 const navnNokkel = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
-function lagOrdrer(A, U) {
-  const ordrer = new Map();
-  const leggTil = (navn, linje) => {
-    const k = navnNokkel(navn) || '(uten navn)';
-    if (!ordrer.has(k)) ordrer.set(k, { nokkel: k, navn: String(navn || 'Uten navn').trim(), lag: new Set(), tlf: new Set(), epost: new Set(), linjer: [] });
-    const o = ordrer.get(k);
-    const store = x => (String(x).match(/[A-ZÆØÅ]/g) || []).length;
-    if (navn && store(navn) > store(o.navn)) o.navn = String(navn).trim();
-    if (linje.lag) o.lag.add(linje.lag); if (linje.tlf) o.tlf.add(linje.tlf); if (linje.epost) o.epost.add(linje.epost);
-    o.linjer.push(linje);
-  };
-  U.lan.forEach(l => leggTil(l.navn, { slag: 'utstyr', id: l.id, status: l.status, apen: l.status === 'ny' || l.status === 'godkjent', ny: l.status === 'ny',
-    tekst: `${l.antall} × ${l.tingNavn}`, detalj: `Fra ${nd(l.fra)}${l.til ? ' til ' + nd(l.til) : ' · hele sesongen'}`, lag: l.lag, tlf: l.tlf, epost: l.epost, melding: l.melding, tid: l.opprettet }));
+const baseNavn = n => String(n || '').split(' – ')[0].split(' (str.')[0].trim();
+function alleLinjer(A, U) {
+  const linjer = [];
+  U.lan.forEach(l => linjer.push({ slag: 'utstyr', id: l.id, navn: l.navn, status: l.status, ny: l.status === 'ny', antall: l.antall || 1,
+    ting: baseNavn(l.tingNavn), tekst: `${l.antall} × ${l.tingNavn}`, detalj: `Fra ${nd(l.fra)}${l.til ? ' til ' + nd(l.til) : ' · hele sesongen'}`,
+    lag: l.lag, tlf: l.tlf, epost: l.epost, melding: l.melding, tid: l.opprettet, endret: l.endret || l.opprettet }));
   A.saker.forEach(d => { const [ik, navn] = TYPER[d.type]; const n = d.antall || 1;
-    leggTil(d.kontakt, { slag: 'troye', id: d.id, status: d.status, apen: d.status === 'ny', ny: d.status === 'ny', type: d.type,
+    linjer.push({ slag: 'troye', id: d.id, navn: d.kontakt, status: d.status, ny: d.status === 'ny', type: d.type, antall: n, drakt: d.drakt,
       tekst: `${ik} ${navn}${n > 1 ? ` – ${n} trøyer` : ''} ${d.drakt === 'keeper' ? '(keeperdrakt)' : ''}`,
       detalj: `${d.spiller ? esc(d.spiller) + ' · ' : ''}${d.nummer ? 'nr. ' + esc(d.nummer) + ' · ' : ''}${d.naa ? (d.type === 'retur' ? 'leverer str. ' : 'har str. ') + d.naa : ''}${d.naa && d.onsket ? ' → ' : ''}${d.onsket ? 'trenger str. ' + d.onsket : ''}`,
-      lag: d.lag, tlf: d.tlf, epost: d.epost, melding: d.melding, tid: d.opprettet }); });
-  return [...ordrer.values()].map(o => ({ ...o, apne: o.linjer.filter(l => l.apen).length, nye: o.linjer.filter(l => l.ny).length,
-    sist: o.linjer.reduce((m, l) => l.tid > m ? l.tid : m, '') })).sort((a, b) => b.nye - a.nye || b.sist.localeCompare(a.sist));
+      lag: d.lag, tlf: d.tlf, epost: d.epost, melding: d.melding, tid: d.opprettet, endret: d.endret || d.opprettet }); });
+  return linjer;
 }
-const ordreAntall = (A, U) => lagOrdrer(A, U).filter(o => o.nye).length;
+// Lager ordrer per person. Når en ordre er ferdig behandlet, starter neste bestilling fra samme person en ny ordre.
+function lagOrdrer(A, U) {
+  const perPerson = new Map();
+  alleLinjer(A, U).sort((a, b) => a.tid.localeCompare(b.tid)).forEach(l => {
+    const k = navnNokkel(l.navn) || '(uten navn)';
+    if (!perPerson.has(k)) perPerson.set(k, []);
+    const liste = perPerson.get(k);
+    let o = liste[liste.length - 1];
+    const ferdigFor = o && !o.linjer.some(x => x.ny) && o.linjer.reduce((m, x) => x.endret > m ? x.endret : m, '') < l.tid;
+    if (!o || ferdigFor) { o = { nokkel: k + '|' + l.tid, person: k, navn: String(l.navn || 'Uten navn').trim(), lag: new Set(), tlf: new Set(), epost: new Set(), linjer: [] }; liste.push(o); }
+    const store = x => (String(x).match(/[A-ZÆØÅ]/g) || []).length;
+    if (l.navn && store(l.navn) > store(o.navn)) o.navn = String(l.navn).trim();
+    if (l.lag) o.lag.add(l.lag); if (l.tlf) o.tlf.add(l.tlf); if (l.epost) o.epost.add(l.epost);
+    o.linjer.push(l);
+  });
+  return [...perPerson.values()].flat().map(o => {
+    const nye = o.linjer.filter(l => l.ny).length;
+    const start = o.linjer.reduce((m, l) => !m || l.tid < m ? l.tid : m, '');
+    const ferdig = o.linjer.reduce((m, l) => l.endret > m ? l.endret : m, '');
+    const utlant = o.linjer.filter(l => l.slag === 'utstyr' && l.status === 'godkjent').length;
+    return { ...o, nye, start, ferdig, utlant, arkivert: !nye };
+  });
+}
+const ordreAntall = (A, U) => lagOrdrer(A, U).filter(o => !o.arkivert).length;
+const statusTekst = l => l.slag === 'utstyr' ? { ny: 'Ny', godkjent: 'Utlevert', avvist: 'Avvist', levert: 'Levert tilbake' }[l.status] : { ny: 'Ny', ordnet: 'Ordnet', avvist: 'Avvist' }[l.status];
+const linjeKnapper = l => {
+  if (l.slag === 'utstyr') {
+    if (l.status === 'ny') return `<button class="knapp gronn liten" data-best="${l.id}" data-s="godkjent">✓ Utlevert</button><button class="knapp lys liten" data-best="${l.id}" data-s="avvist">Avvis</button>`;
+    if (l.status === 'godkjent') return `<button class="knapp liten" data-best="${l.id}" data-s="levert">↩ Levert tilbake</button>`;
+    return `<button class="knapp lys liten" data-best="${l.id}" data-s="ny">Åpne igjen</button>`;
+  }
+  if (l.status === 'ny') return `<button class="knapp gronn liten" data-sak="${l.id}" data-s="ordnet">${l.type === 'retur' ? '✓ Mottatt' : '✓ Utlevert'}</button><button class="knapp lys liten" data-sak="${l.id}" data-s="avvist">Avvis</button>`;
+  return `<button class="knapp lys liten" data-sak="${l.id}" data-s="ny">Angre</button>`;
+};
+const linjeHtml = l => `<div class="ordrelinje">
+  <div class="hoved"><b>${l.slag === 'utstyr' ? '📦 ' : ''}${esc(l.tekst)}</b><span class="status ${l.status}">${statusTekst(l)}</span><br>
+    <span class="meta">${l.lag ? esc(l.lag) + ' · ' : ''}${l.detalj}${l.melding ? ' · «' + esc(l.melding) + '»' : ''} · ${tid(l.tid)}</span></div>
+  <div class="valg">${linjeKnapper(l)}</div></div>`;
+const ordreTopp = (o, knapp) => {
+  const tlf = [...o.tlf][0] || '';
+  return `<div class="ordre-topp">
+    <div><b style="font-size:17px">${esc(o.navn)}</b>${o.nye ? `<span class="status ny">${o.nye} ny${o.nye > 1 ? 'e' : ''}</span>` : ''}${o.arkivert && o.utlant ? `<span class="status godkjent">${o.utlant} utlånt</span>` : ''}<br>
+      <span class="meta">${[...o.lag].map(esc).join(', ')}${tlf ? ` · <a href="tel:${esc(tlf)}">${esc(tlf)}</a>` : ''}${o.epost.size ? ' · ' + [...o.epost].map(e => `<a href="mailto:${esc(e)}">${esc(e)}</a>`).join(', ') : ''}</span></div>
+    ${knapp || ''}</div>`;
+};
 function visOrdrer(A, U) {
-  const f = state.filter;
-  const alle = lagOrdrer(A, U).filter(o => f === 'alle' || (f === 'apne' ? o.apne : !o.apne));
-  const statusTekst = l => l.slag === 'utstyr' ? { ny: 'Ny', godkjent: 'Utlevert', avvist: 'Avvist', levert: 'Levert tilbake' }[l.status] : { ny: 'Ny', ordnet: 'Ordnet', avvist: 'Avvist' }[l.status];
-  const statusKl = l => l.status === 'godkjent' ? 'godkjent' : l.status;
-  const knapper = l => {
-    if (l.slag === 'utstyr') {
-      if (l.status === 'ny') return `<button class="knapp gronn liten" data-best="${l.id}" data-s="godkjent">✓ Utlevert</button><button class="knapp lys liten" data-best="${l.id}" data-s="avvist">Avvis</button>`;
-      if (l.status === 'godkjent') return `<button class="knapp liten" data-best="${l.id}" data-s="levert">↩ Levert tilbake</button>`;
-      return `<button class="knapp lys liten" data-best="${l.id}" data-s="ny">Åpne igjen</button>`;
-    }
-    if (l.status === 'ny') return `<button class="knapp gronn liten" data-sak="${l.id}" data-s="ordnet">${l.type === 'retur' ? '✓ Mottatt' : '✓ Utlevert'}</button><button class="knapp lys liten" data-sak="${l.id}" data-s="avvist">Avvis</button>`;
-    return `<button class="knapp lys liten" data-sak="${l.id}" data-s="ny">Angre</button>`;
-  };
-  return `<div class="chip">${[['apne', 'Åpne'], ['ferdige', 'Ferdige'], ['alle', 'Alle']].map(([k, n]) => `<button data-filter="${k}" class="${f === k ? 'aktiv' : ''}">${n}</button>`).join('')}</div>
-    <p class="hjelp" style="margin:-4px 0 12px;font-size:13px">Alt som er sendt inn av samme person samles i én ordre.</p>` +
-    (alle.map(o => {
-      const tlf = [...o.tlf][0] || '';
-      const linjer = o.linjer.filter(l => f === 'alle' || (f === 'apne' ? l.apen : !l.apen)).sort((a, b) => b.tid.localeCompare(a.tid));
-      return `<div class="ordre">
-        <div class="ordre-topp">
-          <div><b style="font-size:17px">${esc(o.navn)}</b>${o.nye ? `<span class="status ny">${o.nye} ny${o.nye > 1 ? 'e' : ''}</span>` : ''}<br>
-            <span class="meta">${[...o.lag].map(esc).join(', ')}${tlf ? ` · <a href="tel:${esc(tlf)}">${esc(tlf)}</a>` : ''}${o.epost.size ? ' · ' + [...o.epost].map(e => `<a href="mailto:${esc(e)}">${esc(e)}</a>`).join(', ') : ''}</span></div>
-          ${o.nye ? `<button class="knapp gronn liten" data-ordrealt="${esc(o.nokkel)}">✓ Utlever hele ordren</button>` : ''}
-        </div>
-        ${linjer.map(l => `<div class="ordrelinje">
-          <div class="hoved"><b>${l.slag === 'utstyr' ? '📦 ' : ''}${esc(l.tekst)}</b><span class="status ${statusKl(l)}">${statusTekst(l)}</span><br>
-            <span class="meta">${l.lag ? esc(l.lag) + ' · ' : ''}${l.detalj}${l.melding ? ' · «' + esc(l.melding) + '»' : ''} · ${tid(l.tid)}</span></div>
-          <div class="valg">${knapper(l)}</div></div>`).join('')}
-      </div>`;
-    }).join('') || '<p class="tom">Ingen ordrer her. 🎉</p>');
+  const apne = lagOrdrer(A, U).filter(o => !o.arkivert).sort((a, b) => b.start.localeCompare(a.start));
+  return `<p class="hjelp" style="margin:0 0 12px;font-size:13px">Alt som er sendt inn av samme person samles i én ordre. Når alle linjene er behandlet, flyttes ordren til <b>Arkiv</b>.</p>` +
+    (apne.map(o => `<div class="ordre">${ordreTopp(o, `<button class="knapp gronn liten" data-ordrealt="${esc(o.nokkel)}">✓ Utlever hele ordren</button>`)}
+      ${o.linjer.slice().sort((a, b) => b.tid.localeCompare(a.tid)).map(linjeHtml).join('')}</div>`).join('') || '<p class="tom">Ingen åpne ordrer. 🎉 Ferdige ordrer ligger i Arkiv.</p>');
+}
+function visArkiv(A, U) {
+  const arkiv = lagOrdrer(A, U).filter(o => o.arkivert);
+  const aar = [...new Set(arkiv.map(o => o.ferdig.slice(0, 4)))].sort().reverse();
+  if (!state.arkivAar || !aar.includes(state.arkivAar)) state.arkivAar = aar[0] || String(new Date().getFullYear());
+  const iAar = arkiv.filter(o => o.ferdig.startsWith(state.arkivAar)).sort((a, b) => b.ferdig.localeCompare(a.ferdig));
+  const linjer = iAar.flatMap(o => o.linjer);
+  // Oversikt
+  const utstyr = {}; linjer.filter(l => l.slag === 'utstyr' && (l.status === 'godkjent' || l.status === 'levert')).forEach(l => utstyr[l.ting] = (utstyr[l.ting] || 0) + l.antall);
+  const tr = linjer.filter(l => l.slag === 'troye' && l.status === 'ordnet');
+  const utlevertT = tr.filter(l => l.type !== 'retur').reduce((s, l) => s + l.antall, 0);
+  const mottattT = tr.filter(l => l.type !== 'ny').reduce((s, l) => s + l.antall, 0);
+  const perLag = {}; iAar.forEach(o => [...o.lag].forEach(l => perLag[l] = (perLag[l] || 0) + 1));
+  const topp = Object.entries(perLag).sort((a, b) => b[1] - a[1]);
+  const utstyrListe = Object.entries(utstyr).sort((a, b) => b[1] - a[1]);
+  return `<div class="verktoy">
+      <select class="felt" id="arkivAar" style="max-width:160px">${(aar.length ? aar : [state.arkivAar]).map(y => `<option${y === state.arkivAar ? ' selected' : ''}>${y}</option>`).join('')}</select>
+      <button class="knapp lys liten" data-arkivcsv>⬇ Last ned ${esc(state.arkivAar)}</button>
+    </div>
+    <div class="nokkeltall">
+      <div><b>${iAar.length}</b><span>ferdige ordrer i ${esc(state.arkivAar)}</span></div>
+      <div><b>${utstyrListe.reduce((s, [, n]) => s + n, 0)}</b><span>utstyr levert ut</span></div>
+      <div><b>${utlevertT}</b><span>kamptrøyer levert ut</span></div>
+      <div><b>${mottattT}</b><span>kamptrøyer mottatt</span></div>
+    </div>
+    ${iAar.length ? `<div class="arkiv-oversikt">
+      <div class="kort"><h3>📦 Utstyr levert ut</h3>${utstyrListe.map(([t, n]) => `<div class="radlinje"><span>${esc(t)}</span><b>${n}</b></div>`).join('') || '<p class="meta">Ingenting</p>'}</div>
+      <div class="kort"><h3>👥 Ordrer per lag</h3>${topp.map(([l, n]) => `<div class="radlinje"><span>${esc(l)}</span><b>${n}</b></div>`).join('')}</div>
+    </div>` : ''}
+    <h3 style="font-size:16px;margin:18px 0 10px">Ordrer</h3>` +
+    (iAar.map(o => `<details class="ordre arkivert"><summary>${ordreTopp(o, `<span class="meta">Ferdig ${new Date(o.ferdig).toLocaleDateString('no-NO')} · ${o.linjer.length} linje${o.linjer.length > 1 ? 'r' : ''} ▾</span>`)}</summary>
+      ${o.linjer.slice().sort((a, b) => b.tid.localeCompare(a.tid)).map(linjeHtml).join('')}</details>`).join('') || `<p class="tom">Ingen ferdige ordrer i ${esc(state.arkivAar)} ennå.</p>`);
+}
+function lastNedArkiv() {
+  const arkiv = lagOrdrer(state.data, state.ut.admin || { lan: [] }).filter(o => o.arkivert && o.ferdig.startsWith(state.arkivAar));
+  const rader = [['Ferdig', 'Navn', 'Lag', 'Telefon', 'Type', 'Hva', 'Antall', 'Status', 'Bestilt']];
+  arkiv.forEach(o => o.linjer.forEach(l => rader.push([new Date(o.ferdig).toLocaleDateString('no-NO'), o.navn, l.lag || '', l.tlf || '',
+    l.slag === 'utstyr' ? 'Utstyr' : 'Kamptrøye', l.tekst.replace(/^[^\wÆØÅæøå\d]+\s*/, ''), l.antall, statusTekst(l), new Date(l.tid).toLocaleDateString('no-NO')])));
+  const csv = '﻿' + rader.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `utstyr-arkiv-${state.arkivAar}.csv`; document.body.appendChild(a); a.click(); a.remove();
 }
 async function utleverOrdre(nokkel) {
   const o = lagOrdrer(state.data, state.ut.admin || { lan: [] }).find(x => x.nokkel === nokkel); if (!o) return;
@@ -718,7 +781,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') lukk(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'regSok') { state.regSok = e.target.value; const p = e.target.selectionStart; tegn(); const n = $('regSok'); n.focus(); n.setSelectionRange(p, p); }
 });
-document.addEventListener('change', e => { if (e.target.id === 'regLag') { state.regLag = e.target.value; tegn(); } });
+document.addEventListener('change', e => { if (e.target.id === 'regLag') { state.regLag = e.target.value; tegn(); } if (e.target.id === 'arkivAar') { state.arkivAar = e.target.value; tegn(); } });
 document.addEventListener('click', async e => {
   const t = e.target;
   if (t.id === 'bak' || t.closest('[data-lukk]')) return lukk();
@@ -731,6 +794,7 @@ document.addEventListener('click', async e => {
   const ts = t.closest('[data-tingsett]'); if (ts) { const ti = state.ut.ting.find(x => x.id === ts.dataset.tingsett); const v = prompt(`Antall totalt – ${ti.navn}:`, ti.antall); if (v !== null && /^\d+$/.test(v.trim())) { try { await apiUt({ handling: 'ting-antall', passord: state.passord, id: ti.id, antall: +v }); } catch (er) { alert(er.message); } } return tegn(); }
   const oa = t.closest('[data-ordrealt]'); if (oa) { oa.disabled = true; return utleverOrdre(oa.dataset.ordrealt); }
   const bs = t.closest('[data-best]'); if (bs) { bs.disabled = true; try { await apiUt({ handling: 'lan-status', passord: state.passord, id: bs.dataset.best, status: bs.dataset.s }); } catch (er) { alert(er.message); } return tegn(); }
+  if (t.closest('[data-arkivcsv]')) return lastNedArkiv();
   if (t.closest('[data-csv]')) return lastNedCsv();
   if (t.closest('[data-regny]')) return regSkjema('');
   const re = t.closest('[data-regendre]'); if (re) return regSkjema(re.dataset.regendre);
