@@ -34,7 +34,7 @@ const STANDARD_TING = [
   { id: 'baller4', navn: 'Fotballer str. 4', antall: 0, ikon: '⚽', bilde: 'ball', info: '10–14 år · vekt 350–390 g', valg: '', flervalg: '', guide: '' },
   { id: 'baller5', navn: 'Fotballer str. 5', antall: 0, ikon: '⚽', bilde: 'ball', info: 'Fra 15 år og oppover', valg: '', flervalg: '', guide: '' },
   { id: 'vester', navn: 'Vester (sett à 10)', antall: 0, ikon: '🦺', bilde: 'vester', info: 'Flere farger', valg: '', flervalg: '', guide: '' },
-  { id: 'forstehjelp', navn: 'Førstehjelpsskrin', antall: 0, ikon: '🩹', bilde: 'forstehjelp', info: 'Kryss av for det laget trenger', valg: '', flervalg: 'Plaster,Ispose,Isspray,Bandasje,Teip', guide: '' },
+  { id: 'forstehjelp', navn: 'Førstehjelpsutstyr', antall: 0, ikon: '🩹', bilde: 'forstehjelp', info: 'Kryss av for det laget trenger', valg: '', flervalg: 'Førstehjelpsskrin,Plaster,Ispose,Isspray,Bandasje,Teip', guide: '' },
   { id: 'keeperhansker', navn: 'Keeperhansker', antall: 0, ikon: '🧤', bilde: 'hansker', info: 'Velg størrelse når du bestiller', valg: '4,5,6,7,8,9,10,11', flervalg: '', guide: 'Str. 4: ca. 5–7 år\nStr. 5: ca. 7–9 år\nStr. 6: ca. 9–11 år\nStr. 7: ca. 10–13 år\nStr. 8–11: ungdom og voksen' },
   { id: 'kjegler', navn: 'Høye kjegler', antall: 0, ikon: '🔺', bilde: 'kjegle', info: '', valg: '', flervalg: '', guide: '' },
   { id: 'markorer', navn: 'Markører (kinahatter)', antall: 0, ikon: '🔺', bilde: 'markor', info: '', valg: '', flervalg: '', guide: '' },
@@ -43,7 +43,17 @@ const STANDARD_TING = [
 async function hentTing() {
   const raa = await db(['GET', K.ting]);
   if (raa == null) { await db(['SET', K.ting, JSON.stringify(STANDARD_TING)]); return STANDARD_TING.slice(); }
-  try { return JSON.parse(raa); } catch { return []; }
+  let liste; try { liste = JSON.parse(raa); } catch { return []; }
+  // Engangsoppdatering: «Førstehjelpsskrin» → «Førstehjelpsutstyr» med skrinet som eget valg (antall beholdes)
+  const f = liste.find(x => x.id === 'forstehjelp' && x.navn === 'Førstehjelpsskrin');
+  if (f) {
+    f.navn = 'Førstehjelpsutstyr';
+    const valg = String(f.flervalg || '').split(',').map(v => v.trim()).filter(Boolean);
+    if (!valg.includes('Førstehjelpsskrin')) valg.unshift('Førstehjelpsskrin');
+    f.flervalg = valg.join(',');
+    await db(['SET', K.ting, JSON.stringify(liste)]);
+  }
+  return liste;
 }
 
 const tekst = (v, max) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, max);

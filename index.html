@@ -259,7 +259,7 @@ function lagDemoUt() {
       { id: 'baller4', navn: 'Fotballer str. 4', antall: 20, ikon: '⚽', bilde: 'ball', info: '10–14 år · vekt 350–390 g', valg: '', flervalg: '', guide: '' },
       { id: 'baller5', navn: 'Fotballer str. 5', antall: 15, ikon: '⚽', bilde: 'ball', info: 'Fra 15 år og oppover', valg: '', flervalg: '', guide: '' },
       { id: 'vester', navn: 'Vester (sett à 10)', antall: 6, ikon: '🦺', bilde: 'vester', info: 'Flere farger', valg: '', flervalg: '', guide: '' },
-      { id: 'forstehjelp', navn: 'Førstehjelpsskrin', antall: 12, ikon: '🩹', bilde: 'forstehjelp', info: 'Kryss av for det laget trenger', valg: '', flervalg: 'Plaster,Ispose,Isspray,Bandasje,Teip', guide: '' },
+      { id: 'forstehjelp', navn: 'Førstehjelpsutstyr', antall: 12, ikon: '🩹', bilde: 'forstehjelp', info: 'Kryss av for det laget trenger', valg: '', flervalg: 'Førstehjelpsskrin,Plaster,Ispose,Isspray,Bandasje,Teip', guide: '' },
       { id: 'keeperhansker', navn: 'Keeperhansker', antall: 8, ikon: '🧤', bilde: 'hansker', info: 'Velg størrelse når du bestiller', valg: '4,5,6,7,8,9,10,11', flervalg: '', guide: 'Str. 4: ca. 5–7 år\nStr. 5: ca. 7–9 år\nStr. 6: ca. 9–11 år\nStr. 7: ca. 10–13 år\nStr. 8–11: ungdom og voksen' },
       { id: 'kjegler', navn: 'Høye kjegler', antall: 60, ikon: '🔺', bilde: 'kjegle', info: '', valg: '', flervalg: '', guide: '' },
       { id: 'markorer', navn: 'Markører (kinahatter)', antall: 200, ikon: '🔺', bilde: 'markor', info: '', valg: '', flervalg: '', guide: '' },
@@ -267,7 +267,7 @@ function lagDemoUt() {
     ],
     lan: [{ id: 'l0', tingId: 'baller4', tingNavn: 'Fotballer str. 4', navn: 'Kari Nordmann', tlf: '90000000', lag: 'Jenter 10', fra: '2026-04-01', til: '', antall: 10, status: 'godkjent', opprettet: '2026-03-28T10:00:00.000Z', endret: '2026-03-30T10:00:00.000Z' },
           { id: 'lx', tingId: 'vester', tingNavn: 'Vester (sett à 10)', navn: 'Anne Lund', tlf: '93333333', lag: 'Gutter 14', fra: '2026-05-10', til: '2026-05-12', antall: 2, status: 'levert', opprettet: '2026-05-05T10:00:00.000Z', endret: '2026-05-13T10:00:00.000Z' },
-          { id: 'l1', tingId: 'forstehjelp', tingNavn: 'Førstehjelpsskrin – Plaster, Teip', navn: 'Kari Nordmann', tlf: '90000000', lag: 'Jenter 10', fra: om(-1), til: '', antall: 1, status: 'godkjent', opprettet: new Date().toISOString() },
+          { id: 'l1', tingId: 'forstehjelp', tingNavn: 'Førstehjelpsutstyr – Førstehjelpsskrin, Teip', navn: 'Kari Nordmann', tlf: '90000000', lag: 'Jenter 10', fra: om(-1), til: '', antall: 1, status: 'godkjent', opprettet: new Date().toISOString() },
           { id: 'l2', tingId: 'vester', tingNavn: 'Vester (sett à 10)', navn: 'Per Olsen', tlf: '92222222', lag: 'Gutter 9', fra: om(3), til: om(4), antall: 2, status: 'ny', melding: 'Til cup på lørdag', opprettet: new Date().toISOString() }],
     logg: [{ tid: new Date(Date.now() - 3600000).toISOString(), hva: 'Utlevert: 1 × Førstehjelpsskrin', hvem: 'Kari Nordmann', lag: 'Jenter 10' }],
     kontakt: { navn: 'Ola Utstyr', tlf: '900 00 000' },
@@ -369,7 +369,7 @@ function visUtstyr() {
       <h3>${esc(t.navn)}</h3>
       <span class="ledig ${t.ledig ? '' : 'tom'}">${t.antall ? `${t.ledig} av ${t.antall} på lager` : 'Ikke på lager nå'}</span>
       ${t.info ? `<div class="hvor">${esc(t.info)}</div>` : ''}
-      ${t.flervalg ? `<div class="hvor">Inneholder: ${esc(t.flervalg.split(',').map(x => x.trim()).join(', '))}</div>` : ''}
+      ${t.flervalg ? `<div class="hvor">Velg blant: ${esc(t.flervalg.split(',').map(x => x.trim()).join(', '))}</div>` : ''}
       ${t.guide ? `<details class="guide-liten"><summary>📏 Størrelsesguide</summary><div>${esc(t.guide).replace(/\n/g, '<br>')}</div></details>` : ''}
       <button class="knapp" data-bestill="${esc(t.id)}">Bestill til laget</button>
     </article>`).join('');
@@ -422,7 +422,7 @@ function tingSkjema(id) {
   vis(`<h2>${t.id ? 'Endre utstyr' : 'Nytt utstyr'}</h2><div class="skjema">
     <div class="to"><label>Navn<input class="felt" id="tNavn" value="${esc(t.navn)}"></label><label>Antall totalt<input class="felt" type="number" id="tAntall" min="0" value="${t.antall}"></label></div>
     <label>Ikon<select class="felt" id="tIkon">${['⚽','🦺','🩹','🧤','🔺','🎽','🥅','📦','🧊','🪑','⛺','🔊'].map(x => `<option${x === t.ikon ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
-    <label>Bilde<select class="felt" id="tBilde"><option value="">Bruk ikon</option>${[['ball', 'Fotball'], ['vester', 'Vester'], ['kjegle', 'Høy kjegle'], ['markor', 'Markør (kinahatt)'], ['flat', 'Flate markører'], ['hansker', 'Keeperhansker'], ['forstehjelp', 'Førstehjelpsskrin'], ['troye', 'Kamptrøye']].map(([k, n]) => `<option value="${k}"${t.bilde === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label>Bilde<select class="felt" id="tBilde"><option value="">Bruk ikon</option>${[['ball', 'Fotball'], ['vester', 'Vester'], ['kjegle', 'Høy kjegle'], ['markor', 'Markør (kinahatt)'], ['flat', 'Flate markører'], ['hansker', 'Keeperhansker'], ['forstehjelp', 'Førstehjelpsutstyr'], ['troye', 'Kamptrøye']].map(([k, n]) => `<option value="${k}"${t.bilde === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Info (valgfritt)<input class="felt" id="tInfo" value="${esc(t.info)}" placeholder="F.eks. 7–9 år · vekt 290–320 g"></label>
     <label>Størrelser å velge én av (valgfritt)<input class="felt" id="tValg" value="${esc(t.valg || '')}" placeholder="F.eks. 4,5,6,7,8"></label>
     <label>Avkrysningsvalg (valgfritt)<input class="felt" id="tFlervalg" value="${esc(t.flervalg || '')}" placeholder="F.eks. Plaster,Ispose,Teip"></label>
