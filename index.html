@@ -376,14 +376,13 @@ function visUtstyr() {
       ${t.guide ? `<details class="guide-liten"><summary>📏 Størrelsesguide</summary><div>${esc(t.guide).replace(/\n/g, '<br>')}</div></details>` : ''}
       <button class="knapp" data-bestill="${esc(t.id)}">Bestill til laget</button>
     </article>`).join('');
-  return `${kontaktBoks()}<div class="info">Trenere og lagledere kan bestille utstyr til laget sitt – for hele sesongen eller til en cup eller et arrangement. Send en bestilling, så tar utstyrslederen kontakt om henting. Det som skal leveres tilbake, leveres rent og tørt 🙌</div>
+  return `<div class="info">Trenere og lagledere kan bestille utstyr til laget sitt – for hele sesongen eller til en cup eller et arrangement. Send en bestilling, så tar utstyrslederen kontakt om henting. Det som skal leveres tilbake, leveres rent og tørt 🙌</div>
     <div class="grid">${kort}
       <article class="kort ting" style="border:2px dashed var(--line);background:#fbfbfc">
         <img class="tingbilde" src="${BILDER['fløyte']}" alt="">
         <h3>Annet utstyr</h3>
         <div class="hvor">Fløyte, ballnett, treningsveske, pumpe – eller noe annet dere trenger.</div>
-        <button class="knapp rod" data-bestill="annet">Bestill annet utstyr</button>
-        <a class="knapp lys" style="margin-top:6px;width:100%" href="mailto:utstyr@andebufotball.no?subject=${encodeURIComponent('Utstyr til laget')}">✉️ Send e-post til utstyr@andebufotball.no</a>
+        <button class="knapp" data-bestill="annet">Bestill annet utstyr</button>
       </article>
     </div>`;
 }
@@ -441,7 +440,7 @@ function tingSkjema(id) {
 
 // ---------- Skjema for trenere/lagledere ----------
 function visSkjema() {
-  return `${kontaktBoks()}<div class="info">Trener eller lagleder fyller ut skjemaet når en kamptrøye skal leveres tilbake, når en spiller trenger større trøye, eller når nye spillere trenger trøye. Utstyrslederen får beskjed på e-post og tar kontakt.</div>
+  return `<div class="info">Trener eller lagleder fyller ut skjemaet når en kamptrøye skal leveres tilbake, når en spiller trenger større trøye, eller når nye spillere trenger trøye. Utstyrslederen får beskjed på e-post og tar kontakt.</div>
   <div class="oppsett">
     <div class="kort skjema" id="skjema">
       <label style="margin-top:0">Hva gjelder det?</label>
