@@ -10,7 +10,7 @@
   :root{ --rod:#d71f26; --rod-lys:#fdeaea; --bla:#2a57b4; --bla-lys:#e9effa; --mork:#1d2330; --lys:#f4f5f7;
     --gronn:#15803d; --gronn-lys:#dcfce7; --gul:#a16207; --gul-lys:#fef3c7; --ink:#1d2330; --muted:#64748b; --line:#e2e8f0; }
   *{box-sizing:border-box}
-  html,body{margin:0;font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--lys)}
+  html,body{margin:0;overflow-anchor:none;font-family:Poppins,system-ui,sans-serif;color:var(--ink);background:var(--lys)}
   a{color:var(--bla)}
   button,input,select,textarea{font:inherit}
   .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
@@ -616,13 +616,31 @@ function loggInn(etter) {
   $('pwOk').onclick = sjekk; $('pw').onkeydown = e => { if (e.key === 'Enter') sjekk(); };
 }
 $('logginn').onclick = () => {
-  if (state.passord) { state.passord = ''; state.data = null; state.ut.admin = null; try { sessionStorage.removeItem('kt_pw'); } catch {} state.fane = 'utstyr'; tegn(); }
-  else loggInn(() => { state.fane = 'admin'; state.under = 'bestillinger'; tegn(); });
+  if (state.passord) { state.passord = ''; state.data = null; state.ut.admin = null; try { sessionStorage.removeItem('kt_pw'); } catch {} state.fane = 'utstyr'; tegn(); rullTil(0); }
+  else loggInn(() => { state.fane = 'admin'; state.under = 'bestillinger'; tegn(); rullTil(0); });
 };
 
 // ---------- Klikk ----------
-const vis = html => { $('vindu').innerHTML = html; $('bak').style.display = 'flex'; $('bak').scrollTop = 0; };
-const lukk = () => { $('bak').style.display = 'none'; };
+// Når appen ligger inne på hjemmesiden (iframe uten rullefelt), åpnes vinduer der man klikket
+const iRamme = window.self !== window.top;
+let sisteKlikkY = 0;
+document.addEventListener('click', e => { sisteKlikkY = e.pageY; }, true);
+const vis = html => {
+  const bak = $('bak'), vindu = $('vindu');
+  vindu.innerHTML = html; bak.style.display = 'flex'; bak.scrollTop = 0;
+  if (iRamme) {
+    bak.style.position = 'absolute'; bak.style.height = document.documentElement.scrollHeight + 'px'; bak.style.overflow = 'visible';
+    vindu.style.marginTop = Math.max(0, Math.min(sisteKlikkY - 160, document.documentElement.scrollHeight - vindu.offsetHeight - 40)) + 'px';
+    sendHoyde();
+    // Be hjemmesiden rulle slik at vinduet synes (viktig på mobil)
+    setTimeout(() => rullTil(vindu.getBoundingClientRect().top - 12), 30);
+  } else sendHoyde();
+};
+function rullTil(y) {
+  if (iRamme) { try { parent.postMessage({ andebuUtstyrRull: Math.max(0, Math.round(y)) }, '*'); } catch {} }
+  else window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+}
+const lukk = () => { $('bak').style.display = 'none'; if (iRamme) { $('bak').style.height = ''; } sendHoyde(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') lukk(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'regSok') { state.regSok = e.target.value; const p = e.target.selectionStart; tegn(); const n = $('regSok'); n.focus(); n.setSelectionRange(p, p); }
@@ -652,8 +670,17 @@ document.addEventListener('click', async e => {
   }
 });
 
-function sendHoyde() { try { parent.postMessage({ andebuUtstyrHoyde: document.documentElement.scrollHeight }, '*'); } catch {} }
+function sendHoyde() {
+  try {
+    const bak = $('bak'), apen = bak && bak.style.display === 'flex';
+    const h = Math.max(document.body.scrollHeight, apen ? $('vindu').offsetTop + $('vindu').offsetHeight + 40 : 0);
+    parent.postMessage({ andebuUtstyrHoyde: h }, '*');
+  } catch {}
+}
 addEventListener('resize', sendHoyde);
+addEventListener('load', sendHoyde);
+document.addEventListener('toggle', sendHoyde, true);
+try { new ResizeObserver(() => sendHoyde()).observe(document.body); } catch {}
 
 (async () => {
   const ekte = /vercel\.app$|andebufotball\.no$/.test(location.hostname) && new URLSearchParams(location.search).get('demo') !== '1';
