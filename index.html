@@ -56,6 +56,10 @@
   .underfaner button,.chip button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer}
   .underfaner button.aktiv,.chip button.aktiv{background:var(--bla);border-color:var(--bla);color:#fff}
   .chip{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .ordre{background:#fff;border:1px solid var(--line);border-left:5px solid var(--bla);border-radius:14px;margin-bottom:14px;overflow:hidden}
+  .ordre-topp{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:12px 14px;background:var(--lys);line-height:1.5}
+  .ordrelinje{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;padding:10px 14px;border-top:1px solid var(--line)}
+  .ordrelinje .hoved{flex:1;min-width:220px;font-size:14px;line-height:1.5}
   .sak{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
   .sak .hoved{flex:1;min-width:230px;font-size:14px;line-height:1.55}
   .sak b{font-size:15px}
@@ -154,7 +158,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')
 const antallValg = () => Array.from({ length: 15 }, (_, i) => `<option>${i + 1}</option>`).join('');
 const strValg = (v, tom = 'Velg størrelse') => `<option value="">${tom}</option>` + STORRELSER.map(s => `<option${s === v ? ' selected' : ''}>${s}</option>`).join('');
 
-const state = { fane: new URLSearchParams(location.search).get('fane') === 'troyer' ? 'skjema' : 'utstyr', ut: { ting: [], admin: null, kontakt: {} }, under: 'saker', filter: 'apne', regLag: '', regSok: '', passord: '', data: null, demo: false };
+const state = { fane: new URLSearchParams(location.search).get('fane') === 'troyer' ? 'skjema' : 'utstyr', ut: { ting: [], admin: null, kontakt: {} }, under: 'ordrer', filter: 'apne', regLag: '', regSok: '', passord: '', data: null, demo: false };
 try { state.passord = sessionStorage.getItem('kt_pw') || ''; } catch {}
 
 // ---------- Demo (forhåndsvisning) – samme logikk som serveren ----------
@@ -483,7 +487,7 @@ function visAdmin() {
   const ute = A.register.length;
   const paLager = Object.values(A.lager).reduce((s, x) => s + (x || 0), 0);
   const tomme = STORRELSER.filter(s => !A.lager[s]).length;
-  let html = `${!A.epost && !state.demo ? '<div class="info" style="background:#fff7d6">E-postvarsel er ikke slått på ennå (RESEND_API_KEY mangler i Vercel). Sakene kommer likevel inn her.</div>' : ''}
+  let html = `${!A.epost && !state.demo ? '<div class="info" style="background:#fff7d6">E-postvarsel er ikke slått på ennå (WP_VARSEL_URL og WP_VARSEL_NOKKEL mangler i Vercel). Sakene kommer likevel inn her.</div>' : ''}
     <div class="nokkeltall">
       <div><b>${nyeBest}</b><span>nye utstyrsbestillinger</span></div>
       <div><b>${nye}</b><span>nye trøyesaker</span></div>
@@ -491,15 +495,84 @@ function visAdmin() {
       <div><b>${paLager}</b><span>trøyer på lager</span></div>
       <div><b style="${tomme ? 'color:var(--rod)' : ''}">${tomme}</b><span>størrelser tomme</span></div>
     </div>
-    <div class="underfaner">${[['bestillinger', `Utstyrsbestillinger${nyeBest ? ' (' + nyeBest + ')' : ''}`], ['utstyrsliste', 'Utstyrsliste'], ['saker', `Trøyesaker${nye ? ' (' + nye + ')' : ''}`], ['register', 'Trøyer ute'], ['lager', 'Draktlager'], ['logg', 'Logg']].map(([k, n]) => `<button data-under="${k}" class="${state.under === k ? 'aktiv' : ''}">${n}</button>`).join('')}</div>`;
+    <div class="underfaner">${[['ordrer', `Ordrer${ordreAntall(A, U) ? ' (' + ordreAntall(A, U) + ')' : ''}`], ['bestillinger', `Utstyrsbestillinger${nyeBest ? ' (' + nyeBest + ')' : ''}`], ['utstyrsliste', 'Utstyrsliste'], ['saker', `Trøyesaker${nye ? ' (' + nye + ')' : ''}`], ['register', 'Trøyer ute'], ['lager', 'Draktlager'], ['logg', 'Logg']].map(([k, n]) => `<button data-under="${k}" class="${state.under === k ? 'aktiv' : ''}">${n}</button>`).join('')}</div>`;
   if (state.under === 'saker') html += visSaker(A);
   if (state.under === 'register') html += visRegister(A);
   if (state.under === 'lager') html += visLager(A);
+  if (state.under === 'ordrer') html += visOrdrer(A, U);
   if (state.under === 'bestillinger') html += visBestillinger(U);
   if (state.under === 'utstyrsliste') html += visUtstyrsliste();
   const alleLogg = [...A.logg, ...U.logg].sort((a, b) => b.tid.localeCompare(a.tid));
   if (state.under === 'logg') html += `<div class="logg">${alleLogg.map(l => `<div><time>${tid(l.tid)}</time><span>${esc(l.hva)}${l.hvem ? ' – ' + esc(l.hvem) : ''}${l.lag ? ' (' + esc(l.lag) + ')' : ''}</span></div>`).join('') || '<div>Ingen hendelser ennå.</div>'}</div>`;
   return html;
+}
+// ---------- Ordrer: alt fra samme person samles ----------
+const navnNokkel = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function lagOrdrer(A, U) {
+  const ordrer = new Map();
+  const leggTil = (navn, linje) => {
+    const k = navnNokkel(navn) || '(uten navn)';
+    if (!ordrer.has(k)) ordrer.set(k, { nokkel: k, navn: String(navn || 'Uten navn').trim(), lag: new Set(), tlf: new Set(), epost: new Set(), linjer: [] });
+    const o = ordrer.get(k);
+    const store = x => (String(x).match(/[A-ZÆØÅ]/g) || []).length;
+    if (navn && store(navn) > store(o.navn)) o.navn = String(navn).trim();
+    if (linje.lag) o.lag.add(linje.lag); if (linje.tlf) o.tlf.add(linje.tlf); if (linje.epost) o.epost.add(linje.epost);
+    o.linjer.push(linje);
+  };
+  U.lan.forEach(l => leggTil(l.navn, { slag: 'utstyr', id: l.id, status: l.status, apen: l.status === 'ny' || l.status === 'godkjent', ny: l.status === 'ny',
+    tekst: `${l.antall} × ${l.tingNavn}`, detalj: `Fra ${nd(l.fra)}${l.til ? ' til ' + nd(l.til) : ' · hele sesongen'}`, lag: l.lag, tlf: l.tlf, epost: l.epost, melding: l.melding, tid: l.opprettet }));
+  A.saker.forEach(d => { const [ik, navn] = TYPER[d.type]; const n = d.antall || 1;
+    leggTil(d.kontakt, { slag: 'troye', id: d.id, status: d.status, apen: d.status === 'ny', ny: d.status === 'ny', type: d.type,
+      tekst: `${ik} ${navn}${n > 1 ? ` – ${n} trøyer` : ''} ${d.drakt === 'keeper' ? '(keeperdrakt)' : ''}`,
+      detalj: `${d.spiller ? esc(d.spiller) + ' · ' : ''}${d.nummer ? 'nr. ' + esc(d.nummer) + ' · ' : ''}${d.naa ? (d.type === 'retur' ? 'leverer str. ' : 'har str. ') + d.naa : ''}${d.naa && d.onsket ? ' → ' : ''}${d.onsket ? 'trenger str. ' + d.onsket : ''}`,
+      lag: d.lag, tlf: d.tlf, epost: d.epost, melding: d.melding, tid: d.opprettet }); });
+  return [...ordrer.values()].map(o => ({ ...o, apne: o.linjer.filter(l => l.apen).length, nye: o.linjer.filter(l => l.ny).length,
+    sist: o.linjer.reduce((m, l) => l.tid > m ? l.tid : m, '') })).sort((a, b) => b.nye - a.nye || b.sist.localeCompare(a.sist));
+}
+const ordreAntall = (A, U) => lagOrdrer(A, U).filter(o => o.nye).length;
+function visOrdrer(A, U) {
+  const f = state.filter;
+  const alle = lagOrdrer(A, U).filter(o => f === 'alle' || (f === 'apne' ? o.apne : !o.apne));
+  const statusTekst = l => l.slag === 'utstyr' ? { ny: 'Ny', godkjent: 'Utlevert', avvist: 'Avvist', levert: 'Levert tilbake' }[l.status] : { ny: 'Ny', ordnet: 'Ordnet', avvist: 'Avvist' }[l.status];
+  const statusKl = l => l.status === 'godkjent' ? 'godkjent' : l.status;
+  const knapper = l => {
+    if (l.slag === 'utstyr') {
+      if (l.status === 'ny') return `<button class="knapp gronn liten" data-best="${l.id}" data-s="godkjent">✓ Utlevert</button><button class="knapp lys liten" data-best="${l.id}" data-s="avvist">Avvis</button>`;
+      if (l.status === 'godkjent') return `<button class="knapp liten" data-best="${l.id}" data-s="levert">↩ Levert tilbake</button>`;
+      return `<button class="knapp lys liten" data-best="${l.id}" data-s="ny">Åpne igjen</button>`;
+    }
+    if (l.status === 'ny') return `<button class="knapp gronn liten" data-sak="${l.id}" data-s="ordnet">${l.type === 'retur' ? '✓ Mottatt' : '✓ Utlevert'}</button><button class="knapp lys liten" data-sak="${l.id}" data-s="avvist">Avvis</button>`;
+    return `<button class="knapp lys liten" data-sak="${l.id}" data-s="ny">Angre</button>`;
+  };
+  return `<div class="chip">${[['apne', 'Åpne'], ['ferdige', 'Ferdige'], ['alle', 'Alle']].map(([k, n]) => `<button data-filter="${k}" class="${f === k ? 'aktiv' : ''}">${n}</button>`).join('')}</div>
+    <p class="hjelp" style="margin:-4px 0 12px;font-size:13px">Alt som er sendt inn av samme person samles i én ordre.</p>` +
+    (alle.map(o => {
+      const tlf = [...o.tlf][0] || '';
+      const linjer = o.linjer.filter(l => f === 'alle' || (f === 'apne' ? l.apen : !l.apen)).sort((a, b) => b.tid.localeCompare(a.tid));
+      return `<div class="ordre">
+        <div class="ordre-topp">
+          <div><b style="font-size:17px">${esc(o.navn)}</b>${o.nye ? `<span class="status ny">${o.nye} ny${o.nye > 1 ? 'e' : ''}</span>` : ''}<br>
+            <span class="meta">${[...o.lag].map(esc).join(', ')}${tlf ? ` · <a href="tel:${esc(tlf)}">${esc(tlf)}</a>` : ''}${o.epost.size ? ' · ' + [...o.epost].map(e => `<a href="mailto:${esc(e)}">${esc(e)}</a>`).join(', ') : ''}</span></div>
+          ${o.nye ? `<button class="knapp gronn liten" data-ordrealt="${esc(o.nokkel)}">✓ Utlever hele ordren</button>` : ''}
+        </div>
+        ${linjer.map(l => `<div class="ordrelinje">
+          <div class="hoved"><b>${l.slag === 'utstyr' ? '📦 ' : ''}${esc(l.tekst)}</b><span class="status ${statusKl(l)}">${statusTekst(l)}</span><br>
+            <span class="meta">${l.lag ? esc(l.lag) + ' · ' : ''}${l.detalj}${l.melding ? ' · «' + esc(l.melding) + '»' : ''} · ${tid(l.tid)}</span></div>
+          <div class="valg">${knapper(l)}</div></div>`).join('')}
+      </div>`;
+    }).join('') || '<p class="tom">Ingen ordrer her. 🎉</p>');
+}
+async function utleverOrdre(nokkel) {
+  const o = lagOrdrer(state.data, state.ut.admin || { lan: [] }).find(x => x.nokkel === nokkel); if (!o) return;
+  const nye = o.linjer.filter(l => l.ny);
+  if (!confirm(`Merke ${nye.length} linje${nye.length > 1 ? 'r' : ''} fra ${o.navn} som utlevert/mottatt?`)) return;
+  for (const l of nye) {
+    try {
+      if (l.slag === 'utstyr') await apiUt({ handling: 'lan-status', passord: state.passord, id: l.id, status: 'godkjent' });
+      else await api({ handling: 'sak-status', passord: state.passord, id: l.id, status: 'ordnet' });
+    } catch (er) { alert(er.message); break; }
+  }
+  tegn();
 }
 function visBestillinger(U) {
   const f = state.filter, apen = s => s === 'ny' || s === 'godkjent';
@@ -617,7 +690,7 @@ function loggInn(etter) {
 }
 $('logginn').onclick = () => {
   if (state.passord) { state.passord = ''; state.data = null; state.ut.admin = null; try { sessionStorage.removeItem('kt_pw'); } catch {} state.fane = 'utstyr'; tegn(); rullTil(0); }
-  else loggInn(() => { state.fane = 'admin'; state.under = 'bestillinger'; tegn(); rullTil(0); });
+  else loggInn(() => { state.fane = 'admin'; state.under = 'ordrer'; tegn(); rullTil(0); });
 };
 
 // ---------- Klikk ----------
@@ -656,6 +729,7 @@ document.addEventListener('click', async e => {
   const et = t.closest('[data-endreting]'); if (et) return tingSkjema(et.dataset.endreting);
   const tp = t.closest('[data-tingpm]'); if (tp) { const ti = state.ut.ting.find(x => x.id === tp.dataset.tingpm); try { await apiUt({ handling: 'ting-antall', passord: state.passord, id: ti.id, antall: Math.max(0, ti.antall + (+tp.dataset.e)) }); } catch (er) { alert(er.message); } return tegn(); }
   const ts = t.closest('[data-tingsett]'); if (ts) { const ti = state.ut.ting.find(x => x.id === ts.dataset.tingsett); const v = prompt(`Antall totalt – ${ti.navn}:`, ti.antall); if (v !== null && /^\d+$/.test(v.trim())) { try { await apiUt({ handling: 'ting-antall', passord: state.passord, id: ti.id, antall: +v }); } catch (er) { alert(er.message); } } return tegn(); }
+  const oa = t.closest('[data-ordrealt]'); if (oa) { oa.disabled = true; return utleverOrdre(oa.dataset.ordrealt); }
   const bs = t.closest('[data-best]'); if (bs) { bs.disabled = true; try { await apiUt({ handling: 'lan-status', passord: state.passord, id: bs.dataset.best, status: bs.dataset.s }); } catch (er) { alert(er.message); } return tegn(); }
   if (t.closest('[data-csv]')) return lastNedCsv();
   if (t.closest('[data-regny]')) return regSkjema('');
