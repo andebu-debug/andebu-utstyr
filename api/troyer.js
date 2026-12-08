@@ -174,6 +174,8 @@ module.exports = async (req, res) => {
         loggfor(logg, `Angret: ${TYPER[d.type]}`, d.spiller || d.kontakt, d.lag);
       }
       d.status = b.status; d.endret = new Date().toISOString();
+    } else if (b.handling === 'tom-logg') {
+      logg.length = 0;
     } else if (b.handling === 'sak-slett') {
       const ider = new Set((Array.isArray(b.ider) ? b.ider : [b.id]).map(String));
       const igjen = saker.filter(x => !ider.has(x.id));

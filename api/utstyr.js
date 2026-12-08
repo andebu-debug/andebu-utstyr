@@ -180,6 +180,8 @@ module.exports = async (req, res) => {
       await lagre(K.kontakt, { navn: tekst(b.kontakt?.navn, 80), tlf: tekst(b.kontakt?.tlf, 20) });
     } else if (b.handling === 'slett-ting') {
       await lagre(K.ting, (await hentTing()).filter(x => x.id !== b.id));
+    } else if (b.handling === 'tom-logg') {
+      await lagre(K.logg, []);
     } else if (b.handling === 'slett-lan') {
       const ider = new Set((Array.isArray(b.ider) ? b.ider : [b.id]).map(String));
       await lagre(K.lan, (await hent(K.lan)).filter(x => !ider.has(x.id)));
